@@ -1,0 +1,39 @@
+import { useState } from "react";
+import Login from "./Login.jsx";
+import Dashboard from "./Dashboard.jsx";
+import Projects from "./Projects.jsx";
+import Tasks from "./Tasks.jsx";
+import Employees from "./Employees.jsx";
+
+export default function App() {
+  const [user, setUser] = useState(() => JSON.parse(sessionStorage.getItem("user") || "null"));
+  const [tab, setTab] = useState("Dashboard");
+  if (!user) return <Login onLogin={setUser} />;
+  const admin = user.role === "admin";
+  const tabs = ["Dashboard", "Projects", "Tasks", ...(admin ? ["Employees"] : [])];
+  const logout = () => {
+    sessionStorage.clear();
+    setUser(null);
+    setTab("Dashboard");
+  };
+  return (
+    <div className={user.role}>
+      <header>
+        <strong>{admin ? "Admin panel" : "Employee panel"}</strong>
+        <nav>
+          {tabs.map((t) => (
+            <button key={t} aria-current={t === tab} onClick={() => setTab(t)}>{t}</button>
+          ))}
+        </nav>
+        <span>{user.name}</span>
+        <button onClick={logout}>Log out</button>
+      </header>
+      <main>
+        {tab === "Dashboard" && <Dashboard />}
+        {tab === "Projects" && <Projects admin={admin} />}
+        {tab === "Tasks" && <Tasks admin={admin} />}
+        {tab === "Employees" && <Employees />}
+      </main>
+    </div>
+  );
+}
