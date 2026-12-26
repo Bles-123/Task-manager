@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, formData, LABELS, PRIORITY } from "./api.js";
+import { api, formData, LABELS, PRIORITY, day } from "./api.js";
 
 const options = (map) => Object.entries(map).map(([v, t]) => <option key={v} value={v}>{t}</option>);
 
-export default function Tasks({ admin, project }) {
+export default function Tasks({ admin, project, onChange }) {
   const [tasks, setTasks] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [projects, setProjects] = useState([]);
-  const [filters, setFilters] = useState({ q: "", status: "", assignee_id: "", sort: "created" });
+  const [filters, setFilters] = useState({ q: "", status: "", priority: "", assignee_id: "", sort: "created" });
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState("");
   const fail = (e) => setError(e.message);
@@ -26,7 +26,7 @@ export default function Tasks({ admin, project }) {
   }, [admin]);
 
   const filter = (key) => (e) => setFilters({ ...filters, [key]: e.target.value });
-  const act = (promise) => promise.then(() => { setEditing(null); return load(); }).catch(fail);
+  const act = (promise) => promise.then(() => { setEditing(null); onChange?.(); return load(); }).catch(fail);
 
   function save(e) {
     e.preventDefault();
@@ -45,6 +45,9 @@ export default function Tasks({ admin, project }) {
         <input placeholder="Search tasks" aria-label="Search tasks" value={filters.q} onChange={filter("q")} />
         <select aria-label="Status" value={filters.status} onChange={filter("status")}>
           <option value="">All statuses</option>{options(LABELS)}
+        </select>
+        <select aria-label="Priority filter" value={filters.priority} onChange={filter("priority")}>
+          <option value="">All priorities</option>{options(PRIORITY)}
         </select>
         {admin && (
           <select aria-label="Employee" value={filters.assignee_id} onChange={filter("assignee_id")}>
@@ -81,7 +84,7 @@ export default function Tasks({ admin, project }) {
           <div>
             <b>{t.title}</b>
             <p>{t.description}</p>
-            <small>{t.project_name}, {PRIORITY[t.priority]} priority, {t.assignee_name || "unassigned"}</small>
+            <small>{t.project_name}, {PRIORITY[t.priority]} priority, {t.assignee_name || "unassigned"}. Created {day(t.created_at)}</small>
           </div>
           <div className="row">
             <select aria-label={`Status of ${t.title}`} value={t.status}

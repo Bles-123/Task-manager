@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { api, formData } from "./api.js";
+import { api, formData, day } from "./api.js";
 import Tasks from "./Tasks.jsx";
 
 export default function Projects({ admin }) {
@@ -70,6 +70,7 @@ export default function Projects({ admin }) {
           <button onClick={() => { setOpenId(null); setEditing(null); }}>Back to projects</button>
           <h2>{open.name}</h2>
           <p>{open.description}</p>
+          <p>Created {day(open.created_at)}. {open.percent_done}% completed, {100 - open.percent_done}% left.</p>
           <p>Members: {open.members.map((m) => m.name).join(", ") || "none yet"}</p>
           {admin && (
             <div className="row">
@@ -78,7 +79,7 @@ export default function Projects({ admin }) {
             </div>
           )}
           {/* The key reloads the task list when members change. */}
-          <Tasks key={open.members.map((m) => m.id).join()} admin={admin} project={open} />
+          <Tasks key={open.members.map((m) => m.id).join()} admin={admin} project={open} onChange={load} />
         </>
       ) : (
         <>
@@ -87,6 +88,8 @@ export default function Projects({ admin }) {
           {projects.map((p) => (
             <button className="card item" key={p.id} onClick={() => { setOpenId(p.id); setEditing(null); }}>
               <b>{p.name}</b> {p.description}
+              <small className="block">Created {day(p.created_at)}. {100 - p.percent_done}% left to complete.</small>
+              <progress max="100" value={p.percent_done} aria-label="Completed" />
             </button>
           ))}
         </>

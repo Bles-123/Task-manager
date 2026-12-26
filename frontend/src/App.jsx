@@ -17,8 +17,8 @@ export default function App() {
     setTab("Dashboard");
   };
   return (
-    <div className={user.role}>
-      <header>
+    <div className={`layout ${user.role}`}>
+      <aside>
         <strong>{admin ? "Admin panel" : "Employee panel"}</strong>
         <nav>
           {tabs.map((t) => (
@@ -27,7 +27,7 @@ export default function App() {
         </nav>
         <span>{user.name}</span>
         <button onClick={logout}>Log out</button>
-      </header>
+      </aside>
       <main>
         {tab === "Dashboard" && <Dashboard />}
         {tab === "Projects" && <Projects admin={admin} />}

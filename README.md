@@ -64,10 +64,14 @@ erDiagram
 | POST `/api/login`, GET `/api/me` | Authentication |
 | GET, POST `/api/employees` | Employees (admin) |
 | GET, POST `/api/projects`; GET, PUT, DELETE `/api/projects/{id}` | Projects |
-| GET `/api/tasks?project_id&status&assignee_id&q&sort` | List, filter, search, sort |
+| GET `/api/tasks?project_id&status&priority&assignee_id&q&sort` | List, filter, search, sort |
 | POST `/api/projects/{id}/tasks`; PUT, DELETE `/api/tasks/{id}` | Manage tasks (admin) |
 | PATCH `/api/tasks/{id}/status` | Change status |
 | GET `/api/dashboard` | Totals and distribution |
+
+## Percentages
+- Project progress: completed tasks / all tasks in the project (0% if it has none).
+- Work rating: an employee's completed tasks / assigned tasks. It measures completion, not quality.
 
 ## Design choices and limits
 - Plain `sqlite3` with parameterised queries, so the SQL is visible and easy to explain.

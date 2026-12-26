@@ -1,31 +1,73 @@
 import { useEffect, useState } from "react";
-import { api } from "./api.js";
+import { api, day, LABELS, PRIORITY } from "./api.js";
+
+const ProjectList = ({ items }) => items.length ? items.map((p) => (
+  <div className="card" key={p.id}>
+    <b>{p.name}</b>: {p.percent_done}% completed
+    <progress max="100" value={p.percent_done} aria-label="Completed" />
+  </div>
+)) : <p>No projects.</p>;
+
+const TaskList = ({ items }) => items.length ? items.map((t) => (
+  <div className="card" key={t.id}>
+    <b>{t.title}</b>
+    <small className="block">
+      {t.project_name}, {LABELS[t.status]}, {PRIORITY[t.priority]} priority, {t.assignee_name || "unassigned"}. Created {day(t.created_at)}
+    </small>
+  </div>
+)) : <p>No tasks.</p>;
 
 export default function Dashboard() {
   const [data, setData] = useState(null);
+  const [projects, setProjects] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [view, setView] = useState(null); // a stat key, or an employee
   const [error, setError] = useState("");
   useEffect(() => {
-    api("/dashboard").then(setData).catch((e) => setError(e.message));
+    Promise.all([api("/dashboard"), api("/projects"), api("/tasks")])
+      .then(([d, p, t]) => { setData(d); setProjects(p); setTasks(t); })
+      .catch((e) => setError(e.message));
   }, []);
   if (error) return <p className="error">{error}</p>;
   if (!data) return <p>Loading…</p>;
-  const stats = [["Projects", data.projects], ["Total tasks", data.tasks], ["Pending (todo)", data.todo],
-    ["In progress", data.in_progress], ["Completed", data.completed]];
+
+  const stats = [["projects", "Projects"], ["tasks", "Total tasks"], ["todo", "Pending (todo)"],
+    ["in_progress", "In progress"], ["completed", "Completed"]];
+  const person = typeof view === "object" ? view : null;
+
   return (
     <>
       <div className="stats">
-        {stats.map(([label, n]) => <div className="card" key={label}><b>{n}</b>{label}</div>)}
+        {stats.map(([key, label]) => (
+          <button className="card" key={key} aria-pressed={view === key} onClick={() => setView(key)}>
+            <b>{data[key]}</b>{label}
+          </button>
+        ))}
       </div>
       {data.by_employee.length > 0 && (
         <section className="card">
           <h2>Tasks per employee</h2>
-          {data.by_employee.map((e, i) => (
-            <label className="bar" key={i}>
+          {data.by_employee.map((e) => (
+            <button className="card bar" key={e.id} onClick={() => setView(e)}>
               <span>{e.name}</span>
               <meter max={data.tasks || 1} value={e.tasks} />
               <span>{e.tasks}</span>
-            </label>
+            </button>
           ))}
+        </section>
+      )}
+      {view === "projects" && <ProjectList items={projects} />}
+      {typeof view === "string" && view !== "projects" && (
+        <TaskList items={tasks.filter((t) => view === "tasks" || t.status === view)} />
+      )}
+      {person && (
+        <section>
+          <h2>{person.name}</h2>
+          <p>Work rating: {person.tasks ? `${Math.round((100 * person.completed) / person.tasks)}% (${person.completed} of ${person.tasks} tasks completed)` : "no tasks yet"}</p>
+          <h3>Projects</h3>
+          <ProjectList items={projects.filter((p) => p.members.some((m) => m.id === person.id))} />
+          <h3>Assigned tasks</h3>
+          <TaskList items={tasks.filter((t) => t.assignee_id === person.id)} />
         </section>
       )}
     </>

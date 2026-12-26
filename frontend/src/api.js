@@ -24,3 +24,6 @@ export async function api(path, method = "GET", body) {
 export const LABELS = { todo: "Todo", in_progress: "In Progress", completed: "Completed" };
 export const PRIORITY = { 1: "Low", 2: "Medium", 3: "High" };
 export const formData = (e) => Object.fromEntries(new FormData(e.target));
+// SQLite stores UTC as "YYYY-MM-DD HH:MM:SS".
+export const day = (s) => new Date(s.replace(" ", "T") + "Z")
+  .toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });

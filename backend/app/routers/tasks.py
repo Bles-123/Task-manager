@@ -30,6 +30,7 @@ def check_assignee(db, project: dict, assignee_id: int | None) -> None:
 def list_tasks(project_id: int | None = None, status: Status | None = None,
                assignee_id: int | None = None, q: str = "",
                sort: Literal["created", "priority"] = "created",
+               priority: Literal["1", "2", "3"] | None = None,
                user=Depends(current_user), db: sqlite3.Connection = Depends(get_db)):
     if project_id is not None:
         find_project(db, project_id, user)
@@ -37,7 +38,7 @@ def list_tasks(project_id: int | None = None, status: Status | None = None,
         assignee_id = user["id"]  # employees only ever see their own tasks
     where, args = [], []
     for column, value in (("t.project_id", project_id), ("t.status", status),
-                          ("t.assignee_id", assignee_id)):
+                          ("t.assignee_id", assignee_id), ("t.priority", priority)):
         if value is not None:
             where.append(f"{column}=?")
             args.append(value)

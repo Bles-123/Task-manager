@@ -17,7 +17,11 @@ def find_project(db: sqlite3.Connection, project_id: int, user: dict) -> dict:
         "WHERE pm.project_id=? ORDER BY u.name", (project_id,))]
     if not row or (user["role"] != "admin" and user["id"] not in [m["id"] for m in members]):
         raise HTTPException(404, "Project not found")
-    return {**dict(row), "members": members}
+    total, done = db.execute(
+        "SELECT COUNT(*), COALESCE(SUM(status='completed'), 0) FROM tasks WHERE project_id=?",
+        (project_id,)).fetchone()
+    percent = round(100 * done / total) if total else 0
+    return {**dict(row), "members": members, "task_count": total, "percent_done": percent}
 
 
 def set_members(db: sqlite3.Connection, project_id: int, ids: list[int]) -> None:

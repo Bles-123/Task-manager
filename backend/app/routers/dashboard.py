@@ -18,7 +18,8 @@ def dashboard(user=Depends(current_user), db: sqlite3.Connection = Depends(get_d
     where = "" if admin else " WHERE assignee_id=?"
     counts.update(dict(db.execute(f"SELECT status, COUNT(*) FROM tasks{where} GROUP BY status", args)))
     by_employee = [dict(r) for r in db.execute(
-        "SELECT u.name, COUNT(t.id) AS tasks FROM users u LEFT JOIN tasks t ON t.assignee_id=u.id "
+        "SELECT u.id, u.name, COUNT(t.id) AS tasks, "
+        "COALESCE(SUM(t.status='completed'), 0) AS completed FROM users u LEFT JOIN tasks t ON t.assignee_id=u.id "
         "WHERE u.role='employee' GROUP BY u.id ORDER BY tasks DESC, u.name")] if admin else []
     return {"projects": projects, "tasks": sum(counts.values()), **counts,
             "by_employee": by_employee}
