@@ -27,3 +27,5 @@ export const formData = (e) => Object.fromEntries(new FormData(e.target));
 // SQLite stores UTC as "YYYY-MM-DD HH:MM:SS".
 export const day = (s) => new Date(s.replace(" ", "T") + "Z")
   .toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+export const isOverdue = (t) =>
+  t.status !== "completed" && !!t.due_date && t.due_date < new Date().toLocaleDateString("en-CA");

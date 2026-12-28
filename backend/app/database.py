@@ -1,6 +1,7 @@
 """SQLite schema and connection handling."""
 import os
 import sqlite3
+from pathlib import Path
 
 from .security import hash_password
 
@@ -38,7 +39,7 @@ CREATE TABLE IF NOT EXISTS tasks (
 
 def connect() -> sqlite3.Connection:
     # Autocommit, so a write is saved before the response reaches the client.
-    conn = sqlite3.connect(os.getenv("DB_PATH", "app.db"), isolation_level=None,
+    conn = sqlite3.connect(os.getenv("DB_PATH", Path(__file__).resolve().parent.parent / "app.db"), isolation_level=None,
                            check_same_thread=False)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
@@ -57,6 +58,11 @@ def init_db() -> None:
     """Create tables and, on an empty database, the first admin."""
     conn = connect()
     conn.executescript(SCHEMA)
+    # Add newer columns to existing databases without losing data.
+    have = {row["name"] for row in conn.execute("PRAGMA table_info(tasks)")}
+    for column in ("due_date", "blocked_reason", "blocked_at"):
+        if column not in have:
+            conn.execute(f"ALTER TABLE tasks ADD COLUMN {column} TEXT")
     if not conn.execute("SELECT 1 FROM users").fetchone():
         conn.execute(
             "INSERT INTO users (name, username, password_hash, role) VALUES (?,?,?,'admin')",

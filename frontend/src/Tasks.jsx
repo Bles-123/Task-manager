@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, formData, LABELS, PRIORITY, day } from "./api.js";
+import Flags from "./Flags.jsx";
 
 const options = (map) => Object.entries(map).map(([v, t]) => <option key={v} value={v}>{t}</option>);
 
@@ -7,7 +8,7 @@ export default function Tasks({ admin, project, onChange }) {
   const [tasks, setTasks] = useState([]);
   const [employees, setEmployees] = useState([]);
   const [projects, setProjects] = useState([]);
-  const [filters, setFilters] = useState({ q: "", status: "", priority: "", assignee_id: "", sort: "created" });
+  const [filters, setFilters] = useState({ q: "", status: "", priority: "", flag: "", assignee_id: "", sort: "created" });
   const [editing, setEditing] = useState(null);
   const [error, setError] = useState("");
   const fail = (e) => setError(e.message);
@@ -31,7 +32,7 @@ export default function Tasks({ admin, project, onChange }) {
   function save(e) {
     e.preventDefault();
     const f = formData(e);
-    const body = { ...f, priority: Number(f.priority), assignee_id: Number(f.assignee_id) || null };
+    const body = { ...f, priority: Number(f.priority), assignee_id: Number(f.assignee_id) || null, due_date: f.due_date || null };
     act(editing.id ? api(`/tasks/${editing.id}`, "PUT", body)
       : api(`/projects/${project.id}/tasks`, "POST", body));
   }
@@ -55,6 +56,11 @@ export default function Tasks({ admin, project, onChange }) {
             {employees.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
           </select>
         )}
+        <select aria-label="Flag" value={filters.flag} onChange={filter("flag")}>
+          <option value="">Any flag</option>
+          <option value="overdue">Overdue</option>
+          <option value="blocked">Blocked</option>
+        </select>
         <select aria-label="Sort" value={filters.sort} onChange={filter("sort")}>
           <option value="created">Newest first</option>
           <option value="priority">Highest priority</option>
@@ -73,6 +79,7 @@ export default function Tasks({ admin, project, onChange }) {
               <option value="">Unassigned</option>
               {members.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             </select>
+            <input type="date" name="due_date" aria-label="Due date" defaultValue={editing.due_date || ""} />
             <button className="primary">Save task</button>
             <button type="button" onClick={() => setEditing(null)}>Cancel</button>
           </div>
@@ -85,12 +92,19 @@ export default function Tasks({ admin, project, onChange }) {
             <b>{t.title}</b>
             <p>{t.description}</p>
             <small>{t.project_name}, {PRIORITY[t.priority]} priority, {t.assignee_name || "unassigned"}. Created {day(t.created_at)}</small>
+            <Flags t={t} />
           </div>
           <div className="row">
             <select aria-label={`Status of ${t.title}`} value={t.status}
               onChange={(e) => act(api(`/tasks/${t.id}/status`, "PATCH", { status: e.target.value }))}>
               {options(LABELS)}
             </select>
+            {t.status !== "completed" && (
+              <button onClick={() => {
+                const reason = t.blocked_reason ? null : prompt("What is blocking this task?")?.trim();
+                if (t.blocked_reason || reason) act(api(`/tasks/${t.id}/blocked`, "PATCH", { reason }));
+              }}>{t.blocked_reason ? "Unblock" : "I'm stuck"}</button>
+            )}
             {admin && <button onClick={() => setEditing(t)}>Edit</button>}
             {admin && (
               <button onClick={() => confirm("Delete this task?") && act(api(`/tasks/${t.id}`, "DELETE"))}>Delete</button>

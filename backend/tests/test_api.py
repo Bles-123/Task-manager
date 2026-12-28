@@ -66,3 +66,19 @@ def test_validation_filters_and_cascade(setup):
     assert c.get("/api/tasks?sort=priority", headers=admin).json()[0]["priority"] == 3
     assert c.delete(f"/api/projects/{pid}", headers=admin).status_code == 204
     assert c.get("/api/tasks", headers=admin).json() == []
+
+
+def test_due_date_and_blocked_flag(setup):
+    c, admin, ids, pid = setup
+    tid = c.post(f"/api/projects/{pid}/tasks", headers=admin, json={
+        "title": "Late", "assignee_id": ids[0], "due_date": "2000-01-01"}).json()["id"]
+    assert len(c.get("/api/tasks?flag=overdue", headers=admin).json()) == 1
+    url = f"/api/tasks/{tid}/blocked"
+    ravi = login(c, "ravi", "password123", "employee")
+    assert c.patch(url, headers=ravi, json={"reason": "x"}).status_code == 404
+    asha = login(c, "asha", "password123", "employee")
+    assert c.patch(url, headers=asha, json={"reason": "Need API key"}).status_code == 200
+    assert len(c.get("/api/tasks?flag=blocked", headers=admin).json()) == 1
+    done = c.patch(f"/api/tasks/{tid}/status", headers=asha, json={"status": "completed"}).json()
+    assert done["blocked_reason"] is None
+    assert c.get("/api/tasks?flag=overdue", headers=admin).json() == []

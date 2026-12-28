@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { api, day, LABELS, PRIORITY } from "./api.js";
+import { api, day, LABELS, PRIORITY, isOverdue } from "./api.js";
+import Flags from "./Flags.jsx";
 
 const ProjectList = ({ items }) => items.length ? items.map((p) => (
   <div className="card" key={p.id}>
@@ -12,6 +13,7 @@ const TaskList = ({ items }) => items.length ? items.map((t) => (
   <div className="card" key={t.id}>
     <b>{t.title}</b>
     <small className="block">
+      <Flags t={t} />
       {t.project_name}, {LABELS[t.status]}, {PRIORITY[t.priority]} priority, {t.assignee_name || "unassigned"}. Created {day(t.created_at)}
     </small>
   </div>
@@ -32,7 +34,8 @@ export default function Dashboard() {
   if (!data) return <p>Loading…</p>;
 
   const stats = [["projects", "Projects"], ["tasks", "Total tasks"], ["todo", "Pending (todo)"],
-    ["in_progress", "In progress"], ["completed", "Completed"]];
+    ["in_progress", "In progress"], ["completed", "Completed"], ["overdue", "Overdue"], ["blocked", "Blocked"]];
+  const flags = { overdue: tasks.filter(isOverdue), blocked: tasks.filter((t) => t.blocked_reason) };
   const person = typeof view === "object" ? view : null;
 
   return (
@@ -40,7 +43,7 @@ export default function Dashboard() {
       <div className="stats">
         {stats.map(([key, label]) => (
           <button className="card" key={key} aria-pressed={view === key} onClick={() => setView(key)}>
-            <b>{data[key]}</b>{label}
+            <b>{flags[key]?.length ?? data[key]}</b>{label}
           </button>
         ))}
       </div>
@@ -58,7 +61,8 @@ export default function Dashboard() {
       )}
       {view === "projects" && <ProjectList items={projects} />}
       {typeof view === "string" && view !== "projects" && (
-        <TaskList items={tasks.filter((t) => view === "tasks" || t.status === view)} />
+        <TaskList items={tasks.filter((t) => view === "tasks" || t.status === view
+          || flags[view]?.includes(t))} />
       )}
       {person && (
         <section>
