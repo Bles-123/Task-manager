@@ -1,4 +1,4 @@
-import sqlite3
+import psycopg
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -11,8 +11,8 @@ router = APIRouter(prefix="/api", tags=["users"])
 
 
 @router.post("/login")
-def login(body: Login, db: sqlite3.Connection = Depends(get_db)):
-    row = db.execute("SELECT * FROM users WHERE username=?", (body.username.strip(),)).fetchone()
+def login(body: Login, db: psycopg.Connection = Depends(get_db)):
+    row = db.execute("SELECT * FROM users WHERE lower(username)=lower(%s)", (body.username.strip(),)).fetchone()
     if not row or row["role"] != body.role or not verify_password(body.password, row["password_hash"]):
         raise HTTPException(401, "Wrong username or password for this panel")
     return {"token": create_token(row["id"]),
@@ -25,17 +25,17 @@ def me(user=Depends(current_user)):
 
 
 @router.get("/employees", dependencies=[Depends(admin_only)])
-def list_employees(db: sqlite3.Connection = Depends(get_db)):
+def list_employees(db: psycopg.Connection = Depends(get_db)):
     rows = db.execute("SELECT id, name, username FROM users WHERE role='employee' ORDER BY name")
     return [dict(r) for r in rows]
 
 
 @router.post("/employees", status_code=201, dependencies=[Depends(admin_only)])
-def create_employee(body: EmployeeIn, db: sqlite3.Connection = Depends(get_db)):
+def create_employee(body: EmployeeIn, db: psycopg.Connection = Depends(get_db)):
     try:
         cur = db.execute(
-            "INSERT INTO users (name, username, password_hash, role) VALUES (?,?,?,'employee')",
+            "INSERT INTO users (name, username, password_hash, role) VALUES (%s,%s,%s,'employee') RETURNING id",
             (body.name, body.username, hash_password(body.password)))
-    except sqlite3.IntegrityError:
+    except psycopg.errors.UniqueViolation:
         raise HTTPException(409, "That username is taken")
-    return {"id": cur.lastrowid, "name": body.name, "username": body.username}
+    return {"id": cur.fetchone()["id"], "name": body.name, "username": body.username}

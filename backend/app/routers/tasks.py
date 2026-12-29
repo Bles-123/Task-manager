@@ -1,4 +1,4 @@
-import sqlite3
+import psycopg
 from datetime import date
 from typing import Literal
 
@@ -15,8 +15,8 @@ SELECT = ("SELECT t.*, p.name AS project_name, u.name AS assignee_name FROM task
           "JOIN projects p ON p.id=t.project_id LEFT JOIN users u ON u.id=t.assignee_id")
 
 
-def find_task(db: sqlite3.Connection, task_id: int, user: dict) -> dict:
-    row = db.execute(SELECT + " WHERE t.id=?", (task_id,)).fetchone()
+def find_task(db: psycopg.Connection, task_id: int, user: dict) -> dict:
+    row = db.execute(SELECT + " WHERE t.id=%s", (task_id,)).fetchone()
     if not row or (user["role"] != "admin" and row["assignee_id"] != user["id"]):
         raise HTTPException(404, "Task not found")
     return dict(row)
@@ -24,7 +24,7 @@ def find_task(db: sqlite3.Connection, task_id: int, user: dict) -> dict:
 
 def clear_if_done(db, task_id: int) -> None:
     db.execute("UPDATE tasks SET blocked_reason=NULL, blocked_at=NULL "
-               "WHERE id=? AND status='completed'", (task_id,))
+               "WHERE id=%s AND status='completed'", (task_id,))
 
 
 def check_assignee(db, project: dict, assignee_id: int | None) -> None:
@@ -38,24 +38,24 @@ def list_tasks(project_id: int | None = None, status: Status | None = None,
                sort: Literal["created", "priority"] = "created",
                priority: Literal["1", "2", "3"] | None = None,
                flag: Literal["overdue", "blocked"] | None = None,
-               user=Depends(current_user), db: sqlite3.Connection = Depends(get_db)):
+               user=Depends(current_user), db: psycopg.Connection = Depends(get_db)):
     if project_id is not None:
         find_project(db, project_id, user)
     if user["role"] != "admin":
         assignee_id = user["id"]  # employees only ever see their own tasks
     where, args = [], []
     for column, value in (("t.project_id", project_id), ("t.status", status),
-                          ("t.assignee_id", assignee_id), ("t.priority", priority)):
+                          ("t.assignee_id", assignee_id), ("t.priority", priority and int(priority))):
         if value is not None:
-            where.append(f"{column}=?")
+            where.append(f"{column}=%s")
             args.append(value)
     if q.strip():
         term = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        where.append("(t.title LIKE ? ESCAPE '\\' OR t.description LIKE ? ESCAPE '\\')")
+        where.append("(t.title ILIKE %s ESCAPE '\\' OR t.description ILIKE %s ESCAPE '\\')")
         args += [f"%{term}%"] * 2
     if flag == "overdue":
-        where.append("t.due_date < ? AND t.status != 'completed'")
-        args.append(date.today().isoformat())
+        where.append("t.due_date < %s AND t.status != 'completed'")
+        args.append(date.today())
     elif flag == "blocked":
         where.append("t.blocked_reason IS NOT NULL")
     sql = SELECT + (" WHERE " + " AND ".join(where) if where else "")
@@ -65,50 +65,50 @@ def list_tasks(project_id: int | None = None, status: Status | None = None,
 
 @router.post("/projects/{project_id}/tasks", status_code=201)
 def create_task(project_id: int, body: TaskIn, user=Depends(admin_only),
-                db: sqlite3.Connection = Depends(get_db)):
+                db: psycopg.Connection = Depends(get_db)):
     check_assignee(db, find_project(db, project_id, user), body.assignee_id)
     cur = db.execute(
         "INSERT INTO tasks (project_id,title,description,status,priority,assignee_id,due_date) "
-        "VALUES (?,?,?,?,?,?,?)",
+        "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id",
         (project_id, body.title, body.description, body.status, body.priority, body.assignee_id,
-         body.due_date and body.due_date.isoformat()))
-    return find_task(db, cur.lastrowid, user)
+         body.due_date))
+    return find_task(db, cur.fetchone()["id"], user)
 
 
 @router.put("/tasks/{task_id}")
 def update_task(task_id: int, body: TaskIn, user=Depends(admin_only),
-                db: sqlite3.Connection = Depends(get_db)):
+                db: psycopg.Connection = Depends(get_db)):
     task = find_task(db, task_id, user)
     check_assignee(db, find_project(db, task["project_id"], user), body.assignee_id)
-    db.execute("UPDATE tasks SET title=?,description=?,status=?,priority=?,assignee_id=?,due_date=? WHERE id=?",
+    db.execute("UPDATE tasks SET title=%s,description=%s,status=%s,priority=%s,assignee_id=%s,due_date=%s WHERE id=%s",
                (body.title, body.description, body.status, body.priority, body.assignee_id,
-                body.due_date and body.due_date.isoformat(), task_id))
+                body.due_date, task_id))
     clear_if_done(db, task_id)
     return find_task(db, task_id, user)
 
 
 @router.patch("/tasks/{task_id}/status")
 def update_status(task_id: int, body: StatusIn, user=Depends(current_user),
-                  db: sqlite3.Connection = Depends(get_db)):
+                  db: psycopg.Connection = Depends(get_db)):
     find_task(db, task_id, user)
-    db.execute("UPDATE tasks SET status=? WHERE id=?", (body.status, task_id))
+    db.execute("UPDATE tasks SET status=%s WHERE id=%s", (body.status, task_id))
     clear_if_done(db, task_id)
     return find_task(db, task_id, user)
 
 
 @router.patch("/tasks/{task_id}/blocked")
 def set_blocked(task_id: int, body: BlockedIn, user=Depends(current_user),
-                db: sqlite3.Connection = Depends(get_db)):
+                db: psycopg.Connection = Depends(get_db)):
     if find_task(db, task_id, user)["status"] == "completed" and body.reason:
         raise HTTPException(422, "A completed task cannot be blocked")
-    db.execute("UPDATE tasks SET blocked_reason=?, "
-               "blocked_at=CASE WHEN ? IS NULL THEN NULL ELSE CURRENT_TIMESTAMP END WHERE id=?",
+    db.execute("UPDATE tasks SET blocked_reason=%s, "
+               "blocked_at=CASE WHEN %s::text IS NULL THEN NULL ELSE CURRENT_TIMESTAMP END WHERE id=%s",
                (body.reason, body.reason, task_id))
     return find_task(db, task_id, user)
 
 
 @router.delete("/tasks/{task_id}", status_code=204)
 def delete_task(task_id: int, user=Depends(admin_only),
-                db: sqlite3.Connection = Depends(get_db)):
+                db: psycopg.Connection = Depends(get_db)):
     find_task(db, task_id, user)
-    db.execute("DELETE FROM tasks WHERE id=?", (task_id,))
+    db.execute("DELETE FROM tasks WHERE id=%s", (task_id,))

@@ -1,6 +1,6 @@
 # Project & Task Manager
 
-React (Vite), FastAPI, Uvicorn, SQLite, Docker.
+React (Vite), FastAPI, Uvicorn, PostgreSQL, Docker.
 
 ## Run with Docker
     docker compose up --build
@@ -10,6 +10,8 @@ First admin: `admin` / `admin12345` (change with `ADMIN_PASSWORD` before the fir
 The admin creates employee accounts in the Employees tab.
 
 ## Run without Docker (Python 3.10+, Node 18+)
+Start the database first: `docker compose up -d db`
+
     cd backend
     python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
     pip install -r requirements.txt
@@ -19,14 +21,19 @@ The admin creates employee accounts in the Employees tab.
     npm install && npm run dev      # http://localhost:5173
 
 ## Test
+Create the test database once: `docker compose exec db createdb -U taskapp taskmanager_test`
+
     cd backend && python -m pytest
+
+Due dates (with overdue filter) and a blocked flag are supported on tasks.
 
 ## Configuration
 | Variable | Purpose | Default |
 |---|---|---|
 | `JWT_SECRET` | Signs tokens; set 32+ random characters | random per start (logins end on restart) |
 | `ADMIN_PASSWORD` | First admin's password | `admin12345` |
-| `DB_PATH` | SQLite file | `app.db` |
+| `DATABASE_URL` | PostgreSQL connection URL | local `taskmanager` database |
+| `POSTGRES_PASSWORD` | Database password in Docker (letters and digits) | `taskapp` |
 
 ## Authentication
 - Passwords: salted PBKDF2-SHA256, 600,000 iterations. Plain text is never stored.
@@ -74,6 +81,6 @@ erDiagram
 - Work rating: an employee's completed tasks / assigned tasks. It measures completion, not quality.
 
 ## Design choices and limits
-- Plain `sqlite3` with parameterised queries, so the SQL is visible and easy to explain.
+- Plain `psycopg` with parameterised queries, so the SQL is visible and easy to explain.
 - OOP is limited to Pydantic models; the routes are plain functions.
 - Not included: password change, employee deletion, pagination, login rate limiting.

@@ -1,15 +1,29 @@
 services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: taskapp
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-taskapp}
+      POSTGRES_DB: taskmanager
+    volumes: [pgdata:/var/lib/postgresql/data]
+    ports: ["127.0.0.1:5432:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "taskapp", "-d", "taskmanager"]
+      interval: 3s
+      retries: 20
   backend:
     build: ./backend
     environment:
-      DB_PATH: /data/app.db
+      DATABASE_URL: postgresql://taskapp:${POSTGRES_PASSWORD:-taskapp}@db:5432/taskmanager
       JWT_SECRET: ${JWT_SECRET:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
-    volumes: [dbdata:/data]
+    depends_on:
+      db:
+        condition: service_healthy
     ports: ["8000:8000"]
   frontend:
     build: ./frontend
     ports: ["3000:80"]
     depends_on: [backend]
 volumes:
-  dbdata:
+  pgdata:

@@ -1,3 +1,6 @@
+import os
+
+import psycopg
 import pytest
 from fastapi.testclient import TestClient
 
@@ -5,8 +8,13 @@ from app.main import app
 
 
 @pytest.fixture
-def client(tmp_path, monkeypatch):
-    monkeypatch.setenv("DB_PATH", str(tmp_path / "test.db"))
+def client(monkeypatch):
+    url = os.getenv("TEST_DATABASE_URL", "postgresql://taskapp:taskapp@localhost:5432/taskmanager_test")
+    # Tables are wiped before each test, so refuse anything but a test database.
+    assert url.endswith("_test"), "TEST_DATABASE_URL must point to a *_test database"
+    with psycopg.connect(url, autocommit=True) as db:
+        db.execute("DROP TABLE IF EXISTS tasks, project_members, projects, users")
+    monkeypatch.setenv("DATABASE_URL", url)
     with TestClient(app) as c:
         yield c
 

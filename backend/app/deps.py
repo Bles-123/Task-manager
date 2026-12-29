@@ -1,5 +1,5 @@
 """Who is calling, and what may they do."""
-import sqlite3
+import psycopg
 
 import jwt
 from fastapi import Depends, HTTPException
@@ -12,12 +12,12 @@ bearer = HTTPBearer(auto_error=False)
 
 
 def current_user(cred: HTTPAuthorizationCredentials | None = Depends(bearer),
-                 db: sqlite3.Connection = Depends(get_db)) -> dict:
+                 db: psycopg.Connection = Depends(get_db)) -> dict:
     try:
         user_id = read_token(cred.credentials) if cred else None
     except jwt.InvalidTokenError:
         user_id = None
-    row = db.execute("SELECT id, name, username, role FROM users WHERE id=?",
+    row = db.execute("SELECT id, name, username, role FROM users WHERE id=%s",
                      (user_id,)).fetchone()
     if not row:
         raise HTTPException(401, "Please log in again")
