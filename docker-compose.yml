@@ -17,6 +17,8 @@ services:
       DATABASE_URL: postgresql://taskapp:${POSTGRES_PASSWORD:-taskapp}@db:5432/taskmanager
       JWT_SECRET: ${JWT_SECRET:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-admin12345}
+      UPLOAD_DIR: /data/uploads
+    volumes: [uploads:/data/uploads]
     depends_on:
       db:
         condition: service_healthy
@@ -27,3 +29,4 @@ services:
     depends_on: [backend]
 volumes:
   pgdata:
+  uploads:

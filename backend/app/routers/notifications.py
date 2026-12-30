@@ -26,3 +26,15 @@ def read_one(notification_id: int, user=Depends(current_user), db=Depends(get_db
                      (notification_id, user["id"]))
     if not cur.rowcount:
         raise HTTPException(404, "Notification not found")
+
+@router.delete("", status_code=204)
+def clear_all(user=Depends(current_user), db=Depends(get_db)):
+    db.execute("DELETE FROM notifications WHERE user_id=%s", (user["id"],))
+
+
+@router.delete("/{notification_id}", status_code=204)
+def clear_one(notification_id: int, user=Depends(current_user), db=Depends(get_db)):
+    cur = db.execute("DELETE FROM notifications WHERE id=%s AND user_id=%s",
+                     (notification_id, user["id"]))
+    if not cur.rowcount:
+        raise HTTPException(404, "Notification not found")

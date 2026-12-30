@@ -65,9 +65,13 @@ def list_tasks(project_id: int | None = None, status: Status | None = None,
     order = "t.priority DESC, t.id DESC" if sort == "priority" else "t.created_at DESC, t.id DESC"
     return [dict(r) for r in db.execute(f"{sql} ORDER BY {order}", args)]
 
+def check_due(new: date | None, old: date | None = None) -> None:
+    if new and new != old and new < date.today():
+        raise HTTPException(422, "Due date cannot be in the past")
 
 @router.post("/projects/{project_id}/tasks", status_code=201)
 def create_task(project_id: int, body: TaskIn, user=Depends(admin_only), db=Depends(get_db)):
+    check_due(body.due_date)
     check_assignee(db, find_project(db, project_id, user), body.assignee_id)
     new_id = db.execute(
         "INSERT INTO tasks (project_id,title,description,status,priority,assignee_id,due_date) "
@@ -81,6 +85,7 @@ def create_task(project_id: int, body: TaskIn, user=Depends(admin_only), db=Depe
 @router.put("/tasks/{task_id}")
 def update_task(task_id: int, body: TaskIn, user=Depends(admin_only), db=Depends(get_db)):
     old = find_task(db, task_id, user)
+    check_due(body.due_date, old["due_date"])
     check_assignee(db, find_project(db, old["project_id"], user), body.assignee_id)
     db.execute("UPDATE tasks SET title=%s,description=%s,status=%s,priority=%s,assignee_id=%s,"
                "due_date=%s WHERE id=%s",

@@ -1,5 +1,5 @@
 export async function api(path, method = "GET", body) {
-  const token = sessionStorage.getItem("token");
+  const token = localStorage.getItem("token");
   const res = await fetch("/api" + path, {
     method,
     headers: {
@@ -12,7 +12,7 @@ export async function api(path, method = "GET", body) {
   const data = await res.json().catch(() => ({}));
   if (res.ok) return data;
   if (res.status === 401 && token) {
-    sessionStorage.clear();
+    localStorage.clear();
     location.reload();
   }
   const detail = Array.isArray(data.detail)

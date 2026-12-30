@@ -9,8 +9,8 @@ export default function Login({ onLogin }) {
     e.preventDefault();
     try {
       const { token, user } = await api("/login", "POST", { ...formData(e), role });
-      sessionStorage.setItem("token", token);
-      sessionStorage.setItem("user", JSON.stringify(user));
+      localStorage.setItem("token", token);
+      localStorage.setItem("user", JSON.stringify(user));
       onLogin(user);
     } catch (err) {
       setError(err.message);

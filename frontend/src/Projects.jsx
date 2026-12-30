@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, formData, day } from "./api.js";
 import Tasks from "./Tasks.jsx";
+import Attachments from "./Attachments.jsx";
 
 export default function Projects({ admin }) {
   const [projects, setProjects] = useState([]);
@@ -92,6 +93,7 @@ export default function Projects({ admin }) {
             </div>
           )}
           {/* The key reloads the task list when members change. */}
+          <Attachments key={open.id} projectId={open.id} />
           <Tasks key={open.members.map((m) => m.id).join()} admin={admin} project={open} onChange={load} />
         </>
       ) : (

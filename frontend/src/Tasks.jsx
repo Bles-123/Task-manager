@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api, formData, LABELS, PRIORITY, day } from "./api.js";
 import Flags from "./Flags.jsx";
 import Comments from "./Comments.jsx";
+import Attachments from "./Attachments.jsx";
 
 const options = (map) => Object.entries(map).map(([v, t]) => <option key={v} value={v}>{t}</option>);
 
@@ -80,7 +81,8 @@ export default function Tasks({ admin, project, onChange }) {
               <option value="">Unassigned</option>
               {members.map((u) => <option key={u.id} value={u.id}>{u.name}</option>)}
             </select>
-            <input type="date" name="due_date" aria-label="Due date" defaultValue={editing.due_date || ""} />
+            <input type="date" name="due_date" aria-label="Due date" defaultValue={editing.due_date || ""}
+              min={[new Date().toLocaleDateString("en-CA"), editing.due_date].filter(Boolean).sort()[0]} />
             <button className="primary">Save task</button>
             <button type="button" onClick={() => setEditing(null)}>Cancel</button>
           </div>
@@ -95,6 +97,8 @@ export default function Tasks({ admin, project, onChange }) {
             <small>{t.project_name}, {PRIORITY[t.priority]} priority, {t.assignee_name || "unassigned"}. Created {day(t.created_at)}</small>
             <Flags t={t} />
             <Comments taskId={t.id} />
+            <Attachments projectId={t.project_id} taskId={t.id} />
+
           </div>
           <div className="row">
             <select aria-label={`Status of ${t.title}`} value={t.status}

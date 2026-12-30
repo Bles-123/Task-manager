@@ -5,15 +5,20 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
+from app.routers import attachments
 
 
 @pytest.fixture
-def client(monkeypatch):
+def client(monkeypatch, tmp_path):
     url = os.getenv("TEST_DATABASE_URL", "postgresql://taskapp:taskapp@localhost:5432/taskmanager_test")
     # Tables are wiped before each test, so refuse anything but a test database.
     assert url.endswith("_test"), "TEST_DATABASE_URL must point to a *_test database"
     with psycopg.connect(url, autocommit=True) as db:
-        db.execute("DROP TABLE IF EXISTS task_comments, notifications, tasks, project_members, projects, users")    monkeypatch.setenv("DATABASE_URL", url)
+        db.execute("DROP TABLE IF EXISTS issue_events, issues, attachments, task_comments, "
+                   "notifications, tasks, project_members, projects, users")
+    monkeypatch.setenv("DATABASE_URL", url)
+    # Startup removes unknown files, so keep tests away from your real uploads.
+    monkeypatch.setattr(attachments, "UPLOAD_DIR", tmp_path)
     with TestClient(app) as c:
         yield c
 
@@ -78,7 +83,10 @@ def test_validation_filters_and_cascade(setup):
 def test_due_date_and_blocked_flag(setup):
     c, admin, ids, pid = setup
     tid = c.post(f"/api/projects/{pid}/tasks", headers=admin, json={
-        "title": "Late", "assignee_id": ids[0], "due_date": "2000-01-01"}).json()["id"]
+        "title": "Late", "assignee_id": ids[0]}).json()["id"]
+    with psycopg.connect(os.getenv("DATABASE_URL")) as db:
+        db.execute("UPDATE tasks SET due_date='2000-01-01' WHERE id=%s", (tid,))
+
     assert len(c.get("/api/tasks?flag=overdue", headers=admin).json()) == 1
     url = f"/api/tasks/{tid}/blocked"
     ravi = login(c, "ravi", "password123", "employee")

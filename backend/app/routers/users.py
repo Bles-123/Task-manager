@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from ..database import get_db
 from ..deps import admin_only, current_user
-from ..schemas import EmployeeIn, Login
+from ..schemas import EmployeeIn, Login, PasswordIn
 from ..security import create_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api", tags=["users"])
@@ -39,3 +39,13 @@ def create_employee(body: EmployeeIn, db: psycopg.Connection = Depends(get_db)):
     except psycopg.errors.UniqueViolation:
         raise HTTPException(409, "That username is taken")
     return {"id": cur.fetchone()["id"], "name": body.name, "username": body.username}
+
+@router.put("/me/password", status_code=204)
+def change_password(body: PasswordIn, user=Depends(current_user), db=Depends(get_db)):
+    row = db.execute("SELECT password_hash FROM users WHERE id=%s", (user["id"],)).fetchone()
+    if not verify_password(body.current_password, row["password_hash"]):
+        raise HTTPException(400, "Current password is wrong")
+    if body.new_password == body.current_password:
+        raise HTTPException(400, "Choose a different password")
+    db.execute("UPDATE users SET password_hash=%s WHERE id=%s",
+               (hash_password(body.new_password), user["id"]))

@@ -16,6 +16,11 @@ class Login(BaseModel):
     password: str
     role: Literal["admin", "employee"]
 
+class PasswordIn(BaseModel):
+    current_password: str
+    new_password: str = Field(min_length=8, max_length=128)
+    
+
 
 class EmployeeIn(Input):
     name: str = Field(min_length=1, max_length=80)

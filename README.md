@@ -39,7 +39,7 @@ Due dates (with overdue filter) and a blocked flag are supported on tasks.
 - Passwords: salted PBKDF2-SHA256, 600,000 iterations. Plain text is never stored.
 - Login returns a JWT (HS256, 8 hours), sent as `Authorization: Bearer <token>`.
 - The role is read from the database on every request and checked by the server, not only hidden in the UI.
-- The token sits in `sessionStorage`: simple, but readable by injected scripts. HttpOnly cookies would be the production upgrade.
+- The token sits in `localStorage`: simple, but readable by injected scripts. HttpOnly cookies would be the production upgrade.
 
 ## Permissions
 | Action | Admin | Employee |

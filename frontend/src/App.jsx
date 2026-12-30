@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Login from "./Login.jsx";
 import Dashboard from "./Dashboard.jsx";
 import Projects from "./Projects.jsx";
@@ -7,15 +7,26 @@ import Employees from "./Employees.jsx";
 import Notifications from "./Notifications.jsx";
 import Board from "./Board.jsx";
 import Archive from "./Archive.jsx";
+import Issues from "./Issues.jsx";
+import Password from "./Password.jsx";
 
 export default function App() {
-  const [user, setUser] = useState(() => JSON.parse(sessionStorage.getItem("user") || "null"));
+  const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("user") || "null"));
   const [tab, setTab] = useState("Dashboard");
+
+  // Reload when another tab logs in or out.
+  useEffect(() => {
+    const sync = (e) => (e.key === null || e.key === "user") && location.reload();
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
+
   if (!user) return <Login onLogin={setUser} />;
   const admin = user.role === "admin";
-  const tabs = ["Dashboard", "Projects", "Tasks", "Board", ...(admin ? ["Employees", "Archive"] : [])];
-    const logout = () => {
-    sessionStorage.clear();
+  const tabs = ["Dashboard", "Projects", "Tasks", "Board", "Issues",
+    ...(admin ? ["Employees", "Archive"] : ["Password"])];
+  const logout = () => {
+    localStorage.clear();
     setUser(null);
     setTab("Dashboard");
   };
@@ -37,8 +48,10 @@ export default function App() {
         {tab === "Projects" && <Projects admin={admin} />}
         {tab === "Tasks" && <Tasks admin={admin} />}
         {tab === "Board" && <Board admin={admin} />}
+        {tab === "Issues" && <Issues admin={admin} />}
         {tab === "Employees" && <Employees />}
         {tab === "Archive" && <Archive />}
+        {tab === "Password" && <Password />}
       </main>
     </div>
   );
