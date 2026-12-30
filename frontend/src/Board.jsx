@@ -28,13 +28,21 @@ export default function Board({ admin }) {
   }
   useEffect(load, [projectId, assignee, priority]);
 
-  function drop(e, status, beforeId = null) {
+  const move = (id, status, beforeId = null) =>
+    api(`/tasks/${id}/move`, "PATCH", { status, before_id: beforeId })
+      .then(() => setError("")).catch((err) => setError(err.message)).finally(load);
+
+    function drop(e, status, beforeId = null) {
     e.preventDefault();
     e.stopPropagation();
     const id = Number(e.dataTransfer.getData("text"));
     if (!id || id === beforeId) return;
-    api(`/tasks/${id}/move`, "PATCH", { status, before_id: beforeId })
-      .then(() => setError("")).catch((err) => setError(err.message)).finally(load);
+    if (!admin && status === "completed") {
+      if (tasks.find((t) => t.id === id)?.status === "completed") return;
+      if (confirm("This needs admin approval. Send it to Review?")) move(id, "review");
+      return;
+    }
+    move(id, status, beforeId);
   }
 
   const members = projects.find((p) => p.id === Number(projectId))?.members || [];
@@ -70,6 +78,12 @@ export default function Board({ admin }) {
                 {t.title}
                 <small className="block">{PRIORITY[t.priority]}, {t.assignee_name || "unassigned"}</small>
                 <Flags t={t} />
+                {admin && t.status === "review" && (
+                  <div className="row">
+                    <button onClick={() => move(t.id, "completed")}>Approve</button>
+                    <button onClick={() => move(t.id, "in_progress")}>Send back</button>
+                  </div>
+                )}
               </div>
             ))}
           </div>

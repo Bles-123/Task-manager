@@ -98,8 +98,11 @@ export default function Tasks({ admin, project, onChange }) {
           </div>
           <div className="row">
             <select aria-label={`Status of ${t.title}`} value={t.status}
+              disabled={!admin && t.status === "completed"}
               onChange={(e) => act(api(`/tasks/${t.id}/status`, "PATCH", { status: e.target.value }))}>
-              {options(LABELS)}
+              {Object.entries(LABELS).map(([v, label]) => (
+                <option key={v} value={v} disabled={!admin && v === "completed"}>{label}</option>
+              ))}
             </select>
             {t.status !== "completed" && (
               <button onClick={() => {

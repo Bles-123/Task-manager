@@ -13,8 +13,7 @@ def client(monkeypatch):
     # Tables are wiped before each test, so refuse anything but a test database.
     assert url.endswith("_test"), "TEST_DATABASE_URL must point to a *_test database"
     with psycopg.connect(url, autocommit=True) as db:
-        db.execute("DROP TABLE IF EXISTS tasks, project_members, projects, users")
-    monkeypatch.setenv("DATABASE_URL", url)
+        db.execute("DROP TABLE IF EXISTS task_comments, notifications, tasks, project_members, projects, users")    monkeypatch.setenv("DATABASE_URL", url)
     with TestClient(app) as c:
         yield c
 
@@ -55,7 +54,7 @@ def test_employee_permissions(setup):
     assert len(c.get("/api/tasks", headers=asha).json()) == 1
     assert c.get("/api/tasks", headers=ravi).json() == []
     assert c.get(f"/api/projects/{pid}", headers=ravi).status_code == 404
-    done = {"status": "completed"}
+    done = {"status": "review"}
     assert c.patch(f"/api/tasks/{tid}/status", headers=ravi, json=done).status_code == 404
     assert c.patch(f"/api/tasks/{tid}/status", headers=asha, json=done).status_code == 200
     assert c.post("/api/projects", headers=asha, json={"name": "x"}).status_code == 403
@@ -87,6 +86,6 @@ def test_due_date_and_blocked_flag(setup):
     asha = login(c, "asha", "password123", "employee")
     assert c.patch(url, headers=asha, json={"reason": "Need API key"}).status_code == 200
     assert len(c.get("/api/tasks?flag=blocked", headers=admin).json()) == 1
-    done = c.patch(f"/api/tasks/{tid}/status", headers=asha, json={"status": "completed"}).json()
+    done = c.patch(f"/api/tasks/{tid}/status", headers=admin, json={"status": "completed"}).json()
     assert done["blocked_reason"] is None
     assert c.get("/api/tasks?flag=overdue", headers=admin).json() == []

@@ -59,6 +59,8 @@ def list_tasks(project_id: int | None = None, status: Status | None = None,
         args.append(date.today())
     elif flag == "blocked":
         where.append("t.blocked_reason IS NOT NULL")
+    if project_id is None:
+        where.append("p.archived_at IS NULL")
     sql = SELECT + (" WHERE " + " AND ".join(where) if where else "")
     order = "t.priority DESC, t.id DESC" if sort == "priority" else "t.created_at DESC, t.id DESC"
     return [dict(r) for r in db.execute(f"{sql} ORDER BY {order}", args)]
@@ -95,9 +97,14 @@ def update_task(task_id: int, body: TaskIn, user=Depends(admin_only), db=Depends
     return find_task(db, task_id, user)
 
 
+def check_approval(user: dict, old_status: str, new_status: str) -> None:
+    if user["role"] != "admin" and "completed" in (old_status, new_status):
+        raise HTTPException(403, "Move the task to Review. Only the admin can complete or reopen it")
+
 @router.patch("/tasks/{task_id}/status")
 def update_status(task_id: int, body: StatusIn, user=Depends(current_user), db=Depends(get_db)):
     old = find_task(db, task_id, user)
+    check_approval(user, old["status"], body.status)
     db.execute("UPDATE tasks SET status=%s WHERE id=%s", (body.status, task_id))
     clear_if_done(db, task_id)
     if body.status != old["status"]:
@@ -128,6 +135,7 @@ def delete_task(task_id: int, user=Depends(admin_only), db=Depends(get_db)):
 @router.patch("/tasks/{task_id}/move")
 def move_task(task_id: int, body: MoveIn, user=Depends(current_user), db=Depends(get_db)):
     task = find_task(db, task_id, user)  # employees: own tasks only
+    check_approval(user, task["status"], body.status)
     with db.transaction():
         # Lock the project so two moves cannot reorder it at once.
         db.execute("SELECT id FROM projects WHERE id=%s FOR UPDATE", (task["project_id"],))

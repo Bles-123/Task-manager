@@ -74,15 +74,42 @@ def get_db():
 
 
 def init_db() -> None:
-    """Create tables and, on an empty database, the first admin."""
+    """Create tables, apply upgrades and add the first admin."""
     with connect() as conn:
         conn.execute(SCHEMA)
+
+        # Kanban board
         conn.execute("""
-        ALTER TABLE tasks ADD COLUMN IF NOT EXISTS board_position INTEGER NOT NULL DEFAULT 0;
-        ALTER TABLE tasks DROP CONSTRAINT IF EXISTS tasks_status_check;
-        ALTER TABLE tasks ADD CONSTRAINT tasks_status_check
-        CHECK (status IN ('todo','in_progress','review','completed'));
+            ALTER TABLE tasks ADD COLUMN IF NOT EXISTS board_position INTEGER NOT NULL DEFAULT 0;
+            ALTER TABLE tasks DROP CONSTRAINT IF EXISTS tasks_status_check;
+            ALTER TABLE tasks ADD CONSTRAINT tasks_status_check
+                CHECK (status IN ('todo','in_progress','review','completed'));
         """)
+
+        # Project archive
+        conn.execute("""
+            ALTER TABLE projects ADD COLUMN IF NOT EXISTS archived_at TIMESTAMPTZ;
+            ALTER TABLE projects ADD COLUMN IF NOT EXISTS archived_by INTEGER
+                REFERENCES users(id) ON DELETE SET NULL;
+
+            CREATE OR REPLACE FUNCTION block_archived() RETURNS trigger AS $$
+            DECLARE pid INTEGER;
+            BEGIN
+                IF TG_TABLE_NAME = 'tasks' THEN pid := NEW.project_id;
+                ELSE SELECT project_id INTO pid FROM tasks WHERE id = NEW.task_id;
+                END IF;
+                IF EXISTS (SELECT 1 FROM projects WHERE id = pid AND archived_at IS NOT NULL) THEN
+                    RAISE EXCEPTION 'This project is archived';
+                END IF;
+                RETURN NEW;
+            END $$ LANGUAGE plpgsql;
+
+            CREATE OR REPLACE TRIGGER tasks_archived BEFORE INSERT OR UPDATE ON tasks
+                FOR EACH ROW EXECUTE FUNCTION block_archived();
+            CREATE OR REPLACE TRIGGER comments_archived BEFORE INSERT OR UPDATE ON task_comments
+                FOR EACH ROW EXECUTE FUNCTION block_archived();
+        """)
+
         if not conn.execute("SELECT 1 FROM users LIMIT 1").fetchone():
             conn.execute(
                 "INSERT INTO users (name, username, password_hash, role) VALUES (%s,%s,%s,'admin')",

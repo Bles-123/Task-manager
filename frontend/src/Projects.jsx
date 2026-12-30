@@ -41,6 +41,18 @@ export default function Projects({ admin }) {
     }
   }
 
+  async function archive(p) {
+    if (!confirm(`Archive "${p.name}"? You can restore it later.`)) return;
+    try {
+      await api(`/projects/${p.id}/archive`, "PATCH");
+      setOpenId(null);
+      setEditing(null);
+      load();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
   const open = projects.find((p) => p.id === openId);
   return (
     <>
@@ -76,6 +88,7 @@ export default function Projects({ admin }) {
             <div className="row">
               <button onClick={() => setEditing(open)}>Edit project</button>
               <button onClick={() => remove(open)}>Delete project</button>
+              <button onClick={() => archive(open)}>Archive project</button>
             </div>
           )}
           {/* The key reloads the task list when members change. */}

@@ -18,8 +18,8 @@ def find_project(db: psycopg.Connection, project_id: int, user: dict) -> dict:
     if not row or (user["role"] != "admin" and user["id"] not in [m["id"] for m in members]):
         raise HTTPException(404, "Project not found")
     stats = db.execute(
-        "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status='completed') AS done FROM tasks WHERE project_id=%s",
-        (project_id,)).fetchone()
+        "SELECT COUNT(*) AS total, COUNT(*) FILTER (WHERE status='completed') AS done "
+        "FROM tasks WHERE project_id=%s", (project_id,)).fetchone()
     total, done = stats["total"], stats["done"]
     percent = round(100 * done / total) if total else 0
     return {**dict(row), "members": members, "task_count": total, "percent_done": percent}
@@ -43,7 +43,8 @@ def list_projects(user=Depends(current_user), db: psycopg.Connection = Depends(g
         sql = "SELECT project_id AS pid FROM project_members WHERE user_id=%s"
         args = (user["id"],)
     ids = [r["pid"] for r in db.execute(sql + " ORDER BY 1 DESC", args)]
-    return [find_project(db, i, user) for i in ids]
+    found = [find_project(db, i, user) for i in ids]
+    return [p for p in found if not p["archived_at"]]
 
 
 @router.get("/{project_id}")
@@ -55,24 +56,22 @@ def get_project(project_id: int, user=Depends(current_user),
 @router.post("", status_code=201)
 def create_project(body: ProjectIn, user=Depends(admin_only),
                    db: psycopg.Connection = Depends(get_db)):
-    db.execute("BEGIN")  # closing without COMMIT rolls back
-    cur = db.execute("INSERT INTO projects (name, description) VALUES (%s,%s) RETURNING id",
-                     (body.name, body.description))
-    new_id = cur.fetchone()["id"]
-    set_members(db, new_id, body.member_ids)
-    db.execute("COMMIT")
+    with db.transaction():
+        new_id = db.execute("INSERT INTO projects (name, description) VALUES (%s,%s) RETURNING id",
+                            (body.name, body.description)).fetchone()["id"]
+        set_members(db, new_id, body.member_ids)
     return find_project(db, new_id, user)
 
 
 @router.put("/{project_id}")
 def update_project(project_id: int, body: ProjectIn, user=Depends(admin_only),
                    db: psycopg.Connection = Depends(get_db)):
-    find_project(db, project_id, user)
-    db.execute("BEGIN")
-    db.execute("UPDATE projects SET name=%s, description=%s WHERE id=%s",
-               (body.name, body.description, project_id))
-    set_members(db, project_id, body.member_ids)
-    db.execute("COMMIT")
+    if find_project(db, project_id, user)["archived_at"]:
+        raise HTTPException(409, "This project is archived")
+    with db.transaction():
+        db.execute("UPDATE projects SET name=%s, description=%s WHERE id=%s",
+                   (body.name, body.description, project_id))
+        set_members(db, project_id, body.member_ids)
     return find_project(db, project_id, user)
 
 
