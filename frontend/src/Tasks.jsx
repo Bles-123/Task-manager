@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, formData, LABELS, PRIORITY, day } from "./api.js";
 import Flags from "./Flags.jsx";
+import Comments from "./Comments.jsx";
 
 const options = (map) => Object.entries(map).map(([v, t]) => <option key={v} value={v}>{t}</option>);
 
@@ -93,6 +94,7 @@ export default function Tasks({ admin, project, onChange }) {
             <p>{t.description}</p>
             <small>{t.project_name}, {PRIORITY[t.priority]} priority, {t.assignee_name || "unassigned"}. Created {day(t.created_at)}</small>
             <Flags t={t} />
+            <Comments taskId={t.id} />
           </div>
           <div className="row">
             <select aria-label={`Status of ${t.title}`} value={t.status}

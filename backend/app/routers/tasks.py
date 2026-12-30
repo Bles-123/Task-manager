@@ -8,6 +8,7 @@ from ..database import get_db
 from ..deps import admin_only, current_user
 from ..schemas import BlockedIn, Status, StatusIn, TaskIn
 from .projects import find_project
+from ..notify import admins, members, notify
 
 router = APIRouter(prefix="/api", tags=["tasks"])
 
@@ -64,51 +65,62 @@ def list_tasks(project_id: int | None = None, status: Status | None = None,
 
 
 @router.post("/projects/{project_id}/tasks", status_code=201)
-def create_task(project_id: int, body: TaskIn, user=Depends(admin_only),
-                db: psycopg.Connection = Depends(get_db)):
+def create_task(project_id: int, body: TaskIn, user=Depends(admin_only), db=Depends(get_db)):
     check_assignee(db, find_project(db, project_id, user), body.assignee_id)
-    cur = db.execute(
+    new_id = db.execute(
         "INSERT INTO tasks (project_id,title,description,status,priority,assignee_id,due_date) "
         "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id",
-        (project_id, body.title, body.description, body.status, body.priority, body.assignee_id,
-         body.due_date))
-    return find_task(db, cur.fetchone()["id"], user)
+        (project_id, body.title, body.description, body.status, body.priority,
+         body.assignee_id, body.due_date)).fetchone()["id"]
+    notify(db, [body.assignee_id], user["id"], f'You were assigned "{body.title}"')
+    return find_task(db, new_id, user)
 
 
 @router.put("/tasks/{task_id}")
-def update_task(task_id: int, body: TaskIn, user=Depends(admin_only),
-                db: psycopg.Connection = Depends(get_db)):
-    task = find_task(db, task_id, user)
-    check_assignee(db, find_project(db, task["project_id"], user), body.assignee_id)
-    db.execute("UPDATE tasks SET title=%s,description=%s,status=%s,priority=%s,assignee_id=%s,due_date=%s WHERE id=%s",
+def update_task(task_id: int, body: TaskIn, user=Depends(admin_only), db=Depends(get_db)):
+    old = find_task(db, task_id, user)
+    check_assignee(db, find_project(db, old["project_id"], user), body.assignee_id)
+    db.execute("UPDATE tasks SET title=%s,description=%s,status=%s,priority=%s,assignee_id=%s,"
+               "due_date=%s WHERE id=%s",
                (body.title, body.description, body.status, body.priority, body.assignee_id,
                 body.due_date, task_id))
     clear_if_done(db, task_id)
+    if body.assignee_id != old["assignee_id"]:
+        notify(db, [body.assignee_id], user["id"], f'You were assigned "{body.title}"')
+    elif body.status != old["status"]:
+        notify(db, [body.assignee_id, *admins(db)], user["id"],
+               f'"{body.title}" is now {body.status.replace("_", " ")}')
+    elif any(old[key] != value for key, value in body.model_dump().items()):
+        notify(db, [body.assignee_id], user["id"], f'"{body.title}" was updated')
     return find_task(db, task_id, user)
 
 
 @router.patch("/tasks/{task_id}/status")
-def update_status(task_id: int, body: StatusIn, user=Depends(current_user),
-                  db: psycopg.Connection = Depends(get_db)):
-    find_task(db, task_id, user)
+def update_status(task_id: int, body: StatusIn, user=Depends(current_user), db=Depends(get_db)):
+    old = find_task(db, task_id, user)
     db.execute("UPDATE tasks SET status=%s WHERE id=%s", (body.status, task_id))
     clear_if_done(db, task_id)
+    if body.status != old["status"]:
+        notify(db, [old["assignee_id"], *admins(db)], user["id"],
+               f'{user["name"]} changed "{old["title"]}" to {body.status.replace("_", " ")}')
     return find_task(db, task_id, user)
 
 
 @router.patch("/tasks/{task_id}/blocked")
-def set_blocked(task_id: int, body: BlockedIn, user=Depends(current_user),
-                db: psycopg.Connection = Depends(get_db)):
-    if find_task(db, task_id, user)["status"] == "completed" and body.reason:
+def set_blocked(task_id: int, body: BlockedIn, user=Depends(current_user), db=Depends(get_db)):
+    task = find_task(db, task_id, user)
+    if task["status"] == "completed" and body.reason:
         raise HTTPException(422, "A completed task cannot be blocked")
-    db.execute("UPDATE tasks SET blocked_reason=%s, "
-               "blocked_at=CASE WHEN %s::text IS NULL THEN NULL ELSE CURRENT_TIMESTAMP END WHERE id=%s",
+    db.execute("UPDATE tasks SET blocked_reason=%s, blocked_at="
+               "CASE WHEN %s::text IS NULL THEN NULL ELSE CURRENT_TIMESTAMP END WHERE id=%s",
                (body.reason, body.reason, task_id))
+    if body.reason:
+        notify(db, members(db, task["project_id"]) + admins(db), user["id"],
+               f'{user["name"]} raised an issue on "{task["title"]}": {body.reason}')
     return find_task(db, task_id, user)
 
 
 @router.delete("/tasks/{task_id}", status_code=204)
-def delete_task(task_id: int, user=Depends(admin_only),
-                db: psycopg.Connection = Depends(get_db)):
+def delete_task(task_id: int, user=Depends(admin_only), db=Depends(get_db)):
     find_task(db, task_id, user)
     db.execute("DELETE FROM tasks WHERE id=%s", (task_id,))

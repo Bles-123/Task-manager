@@ -4,6 +4,7 @@ import Dashboard from "./Dashboard.jsx";
 import Projects from "./Projects.jsx";
 import Tasks from "./Tasks.jsx";
 import Employees from "./Employees.jsx";
+import Notifications from "./Notifications.jsx";
 
 export default function App() {
   const [user, setUser] = useState(() => JSON.parse(sessionStorage.getItem("user") || "null"));
@@ -29,6 +30,7 @@ export default function App() {
         <button onClick={logout}>Log out</button>
       </aside>
       <main>
+        <Notifications />
         {tab === "Dashboard" && <Dashboard />}
         {tab === "Projects" && <Projects admin={admin} />}
         {tab === "Tasks" && <Tasks admin={admin} />}
