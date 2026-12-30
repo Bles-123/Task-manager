@@ -37,3 +37,7 @@ main { padding-top: 56px; }
 .panel { position: absolute; top: 34px; right: 0; z-index: 5; width: min(340px, 85vw); max-height: 70vh; overflow-y: auto; }
 .note { padding: 8px 0; border-bottom: 1px solid #ececec; }
 .unread { font-weight: 600; }
+main:has(.board) { max-width: none; }
+.board { display: grid; grid-template-columns: repeat(4, minmax(180px, 1fr)); gap: 10px; overflow-x: auto; }
+.column { background: #f7f7f7; border-radius: 8px; padding: 10px; min-height: 300px; }
+.column .card { cursor: grab; }

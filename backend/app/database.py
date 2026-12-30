@@ -77,6 +77,12 @@ def init_db() -> None:
     """Create tables and, on an empty database, the first admin."""
     with connect() as conn:
         conn.execute(SCHEMA)
+        conn.execute("""
+        ALTER TABLE tasks ADD COLUMN IF NOT EXISTS board_position INTEGER NOT NULL DEFAULT 0;
+        ALTER TABLE tasks DROP CONSTRAINT IF EXISTS tasks_status_check;
+        ALTER TABLE tasks ADD CONSTRAINT tasks_status_check
+        CHECK (status IN ('todo','in_progress','review','completed'));
+        """)
         if not conn.execute("SELECT 1 FROM users LIMIT 1").fetchone():
             conn.execute(
                 "INSERT INTO users (name, username, password_hash, role) VALUES (%s,%s,%s,'admin')",

@@ -14,7 +14,7 @@ def dashboard(user=Depends(current_user), db: psycopg.Connection = Depends(get_d
     args = () if admin else (user["id"],)
     projects = db.execute("SELECT COUNT(*) AS n FROM projects" if admin else
                           "SELECT COUNT(*) AS n FROM project_members WHERE user_id=%s", args).fetchone()["n"]
-    counts = {"todo": 0, "in_progress": 0, "completed": 0}
+    counts = {"todo": 0, "in_progress": 0, "review": 0, "completed": 0}
     where = "" if admin else " WHERE assignee_id=%s"
     counts.update({r["status"]: r["n"] for r in db.execute(
         f"SELECT status, COUNT(*) AS n FROM tasks{where} GROUP BY status", args)})

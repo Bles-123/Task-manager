@@ -4,7 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Status = Literal["todo", "in_progress", "completed"]
+Status = Literal["todo", "in_progress", "review", "completed"]
 
 
 class Input(BaseModel):
@@ -44,3 +44,9 @@ class StatusIn(Input):
 
 class BlockedIn(Input):
     reason: str | None = Field(None, min_length=1, max_length=300)  # None clears it
+
+
+class MoveIn(Input):
+    status: Status
+    before_id: int | None = None  # None means end of the column
+    

@@ -5,13 +5,14 @@ import Projects from "./Projects.jsx";
 import Tasks from "./Tasks.jsx";
 import Employees from "./Employees.jsx";
 import Notifications from "./Notifications.jsx";
+import Board from "./Board.jsx";
 
 export default function App() {
   const [user, setUser] = useState(() => JSON.parse(sessionStorage.getItem("user") || "null"));
   const [tab, setTab] = useState("Dashboard");
   if (!user) return <Login onLogin={setUser} />;
   const admin = user.role === "admin";
-  const tabs = ["Dashboard", "Projects", "Tasks", ...(admin ? ["Employees"] : [])];
+  const tabs = ["Dashboard", "Projects", "Tasks", "Board", ...(admin ? ["Employees"] : [])];
   const logout = () => {
     sessionStorage.clear();
     setUser(null);
@@ -34,6 +35,7 @@ export default function App() {
         {tab === "Dashboard" && <Dashboard />}
         {tab === "Projects" && <Projects admin={admin} />}
         {tab === "Tasks" && <Tasks admin={admin} />}
+        {tab === "Board" && <Board admin={admin} />}
         {tab === "Employees" && <Employees />}
       </main>
     </div>

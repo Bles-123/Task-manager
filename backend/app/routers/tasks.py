@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, HTTPException
 
 from ..database import get_db
 from ..deps import admin_only, current_user
-from ..schemas import BlockedIn, Status, StatusIn, TaskIn
+from ..schemas import BlockedIn, Status, StatusIn, TaskIn, MoveIn
 from .projects import find_project
 from ..notify import admins, members, notify
 
@@ -124,3 +124,28 @@ def set_blocked(task_id: int, body: BlockedIn, user=Depends(current_user), db=De
 def delete_task(task_id: int, user=Depends(admin_only), db=Depends(get_db)):
     find_task(db, task_id, user)
     db.execute("DELETE FROM tasks WHERE id=%s", (task_id,))
+
+@router.patch("/tasks/{task_id}/move")
+def move_task(task_id: int, body: MoveIn, user=Depends(current_user), db=Depends(get_db)):
+    task = find_task(db, task_id, user)  # employees: own tasks only
+    with db.transaction():
+        # Lock the project so two moves cannot reorder it at once.
+        db.execute("SELECT id FROM projects WHERE id=%s FOR UPDATE", (task["project_id"],))
+        ids = [r["id"] for r in db.execute(
+            "SELECT id FROM tasks WHERE project_id=%s AND status=%s AND id<>%s "
+            "ORDER BY board_position, id DESC", (task["project_id"], body.status, task_id))]
+        if body.before_id is None:
+            ids.append(task_id)
+        else:
+            find_task(db, body.before_id, user)
+            if body.before_id not in ids:
+                raise HTTPException(422, "That card is not in this column")
+            ids.insert(ids.index(body.before_id), task_id)
+        db.execute("UPDATE tasks SET status=%s WHERE id=%s", (body.status, task_id))
+        for position, each in enumerate(ids):
+            db.execute("UPDATE tasks SET board_position=%s WHERE id=%s", (position, each))
+        clear_if_done(db, task_id)
+    if body.status != task["status"]:
+        notify(db, [task["assignee_id"], *admins(db)], user["id"],
+               f'{user["name"]} moved "{task["title"]}" to {body.status.replace("_", " ")}')
+    return find_task(db, task_id, user)

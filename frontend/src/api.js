@@ -21,7 +21,7 @@ export async function api(path, method = "GET", body) {
   throw new Error(detail || "Something went wrong. Is the server running?");
 }
 
-export const LABELS = { todo: "Todo", in_progress: "In Progress", completed: "Completed" };
+export const LABELS = { todo: "Todo", in_progress: "In Progress", review: "Review", completed: "Completed" };
 export const PRIORITY = { 1: "Low", 2: "Medium", 3: "High" };
 export const formData = (e) => Object.fromEntries(new FormData(e.target));
 export const day = (s) => new Date(s)

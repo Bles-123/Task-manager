@@ -34,7 +34,7 @@ export default function Dashboard() {
   if (!data) return <p>Loading…</p>;
 
   const stats = [["projects", "Projects"], ["tasks", "Total tasks"], ["todo", "Pending (todo)"],
-    ["in_progress", "In progress"], ["completed", "Completed"], ["overdue", "Overdue"], ["blocked", "Blocked"]];
+    ["in_progress", "In progress"],["review", "In review"], ["completed", "Completed"], ["overdue", "Overdue"], ["blocked", "Blocked"]];
   const flags = { overdue: tasks.filter(isOverdue), blocked: tasks.filter((t) => t.blocked_reason) };
   const person = typeof view === "object" ? view : null;
 
