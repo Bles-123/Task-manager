@@ -64,3 +64,5 @@ button.plain { border: 0; background: none; padding: 2px 4px; color: var(--accen
 .column:nth-child(4) { background: #dcfce7; border-color: #16a34a; }
 .column .card { cursor: grab; }
 @media (max-width: 650px) { .layout { flex-direction: column; } aside { width: auto; } nav { flex-direction: row; flex-wrap: wrap; } }
+
+
